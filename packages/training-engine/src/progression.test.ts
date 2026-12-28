@@ -63,7 +63,7 @@ describe("progression engine", () => {
     const decisions = evaluate(current, [exposure("19")]);
     const adjusted = applyProgressionDecisions(workout, decisions);
     expect(adjusted.exercises[0]).toMatchObject({ target: "13 reps", loadKg: 12 });
-    expect(adjusted.engineVersion).toContain("progression-1.0.0");
+    expect(adjusted.engineVersion).toContain("progression-1.1.0");
   });
 
   it("applies a current deload ahead of lower-priority exercise progression", () => {

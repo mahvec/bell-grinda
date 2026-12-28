@@ -58,6 +58,9 @@ function availableLoads(profile: UserProfile, type: MappedEquipment) {
   return [...new Set(active.filter((item) => type === "kettlebell_or_dumbbell" ? ["kettlebell", "dumbbell"].includes(item.equipmentType) : item.equipmentType === type).flatMap((item) => item.weightKg ? [item.weightKg] : []))].sort((a, b) => a - b);
 }
 
+/** Weights the user owns that suit an exercise, in ascending order. */
+export const getOwnedLoadsForExercise = (profile: UserProfile, exerciseId: string) => availableLoads(profile, getSupplementalExerciseMapping(exerciseId)?.equipmentType ?? "kettlebell");
+
 export type EligibleMappedExercise = { mapping: ExerciseMapping; exercise: ExercisePrescription };
 
 export function getEligibleMappedExercises(profile: UserProfile, readiness: ReadinessResult, programDay: number): EligibleMappedExercise[] {

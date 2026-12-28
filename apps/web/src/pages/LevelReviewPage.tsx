@@ -2,9 +2,9 @@ import { useEffect, useState } from "react";
 import { ArrowLeft } from "@phosphor-icons/react/ArrowLeft";
 import { Link, useNavigate } from "react-router-dom";
 import type { LevelProgressionReview } from "@bellgrinda/domain";
-import { createLevelTrial, evaluateLevelReadiness } from "@bellgrinda/training-engine";
+import { applyProgressionDecisions, createLevelTrial, evaluateLevelReadiness } from "@bellgrinda/training-engine";
 import { AppShell } from "../components/AppShell";
-import { levelHistoryRepository, levelReviewRepository, painEventRepository, profileRepository, sessionRepository } from "../persistence/database";
+import { levelHistoryRepository, levelReviewRepository, painEventRepository, progressionDecisionRepository, sessionRepository } from "../persistence/database";
 import { useAppDispatch, useAppSelector } from "../state/hooks";
 import { setPreparedWorkout, setProfile } from "../state/store";
 
@@ -33,16 +33,18 @@ export function LevelReviewPage() {
       setWorking(false);
     }
   };
-  const startTrial = () => {
+  const startTrial = async () => {
     if (!review) return;
-    dispatch(setPreparedWorkout(createLevelTrial(review, profile)));
+    // Paused movements stay out of the trial; other adjustments do not affect it.
+    dispatch(setPreparedWorkout(applyProgressionDecisions(createLevelTrial(review, profile), await progressionDecisionRepository.listAll())));
     navigate("/workout");
   };
   const promote = async () => {
     if (!review || review.result !== "passed") return;
     const changedAt = new Date().toISOString();
-    const next = { ...profile, trainingLevel: review.proposedLevel, phase: 1 };
-    await Promise.all([profileRepository.save(next), levelHistoryRepository.save({ id: crypto.randomUUID(), previousLevel: profile.trainingLevel, newLevel: review.proposedLevel, changedAt, reviewId: review.id, recentAverageRpe: review.recentAverageRpe, reason: "Passed early progression review and controlled level trial.", progressionType: "early" })]);
+    const next = { ...profile, trainingLevel: review.proposedLevel, phase: 1, trainingLevelUpdatedAt: changedAt };
+    await levelHistoryRepository.recordChange(next, { id: crypto.randomUUID(), previousLevel: profile.trainingLevel, newLevel: review.proposedLevel, changedAt, reviewId: review.id, recentAverageRpe: review.recentAverageRpe, reason: "Passed early progression review and controlled level trial.", progressionType: "early" });
+    dispatch(setPreparedWorkout(null));
     dispatch(setProfile(next)); navigate("/profile");
   };
   const currentReviewMatches = review?.currentLevel === profile.trainingLevel;

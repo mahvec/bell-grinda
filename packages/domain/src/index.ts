@@ -59,6 +59,8 @@ export type TrainingLevel = z.infer<typeof trainingLevelSchema>;
 
 export const trainingGoalSchema = z.enum(["consistency", "strength", "muscle_gain", "fat_loss_recomposition", "bigger_chest", "athleticism", "endurance_cardio"]);
 export type TrainingGoal = z.infer<typeof trainingGoalSchema>;
+export const TRAINING_LEVEL_LOCK_DAYS = 7;
+
 export const DEFAULT_GOAL_PRIORITIES: TrainingGoal[] = ["consistency", "strength", "muscle_gain", "fat_loss_recomposition", "bigger_chest", "athleticism", "endurance_cardio"];
 
 export const userProfileSchema = z.object({
@@ -73,6 +75,7 @@ export const userProfileSchema = z.object({
   defaultDumbbellKg: z.number().positive().max(200).optional(),
   defaultBarbellKg: z.number().positive().max(500).optional(),
   goalPriorities: z.array(trainingGoalSchema).length(DEFAULT_GOAL_PRIORITIES.length).optional(),
+  trainingLevelUpdatedAt: z.string().optional(),
   createdAt: z.string()
 });
 export type UserProfile = z.infer<typeof userProfileSchema>;
@@ -84,7 +87,14 @@ export const exercisePrescriptionSchema = z.object({
   target: z.string(),
   loadKg: z.number().nullable(),
   note: z.string().optional(),
-  substitution: z.string().optional()
+  substitution: z.string().optional(),
+  // Present when today's target differs from, or was earned through, the underlying progression target.
+  plan: z.object({
+    target: z.string(),
+    scale: z.number().positive(),
+    baseLoadKg: z.number().nullable(),
+    adjusted: z.boolean()
+  }).optional()
 });
 export type ExercisePrescription = z.infer<typeof exercisePrescriptionSchema>;
 
@@ -139,6 +149,8 @@ export const exerciseSetLogSchema = z.object({
   actualReps: z.number().int().min(0).nullable(),
   plannedLoadKg: z.number().nullable(),
   actualLoadKg: z.number().min(0).nullable(),
+  // Set only when the user swapped the prescribed implement for an alternative.
+  alternativeEquipment: z.enum(["dumbbell", "barbell"]).optional(),
   recordedAt: z.string()
 });
 export type ExerciseSetLog = z.infer<typeof exerciseSetLogSchema>;
@@ -159,6 +171,7 @@ export type PainEvent = z.infer<typeof painEventSchema>;
 export const exerciseSubstitutionLogSchema = z.object({
   exerciseId: z.string(),
   substituteName: z.string(),
+  originalExercise: exercisePrescriptionSchema.optional(),
   reason: z.literal("pain"),
   round: z.number().int().positive(),
   occurredAt: z.string()
@@ -186,7 +199,7 @@ export const workoutSessionSchema = z.object({
 });
 export type WorkoutSession = z.infer<typeof workoutSessionSchema>;
 
-export const progressionDecisionTypeSchema = z.enum(["recover", "restrict", "regress", "hold", "progress_reps", "progress_load", "progress_variation", "deload"]);
+export const progressionDecisionTypeSchema = z.enum(["recover", "restrict", "regress", "hold", "progress_reps", "progress_load", "progress_variation", "deload", "reintroduce"]);
 export type ProgressionDecisionType = z.infer<typeof progressionDecisionTypeSchema>;
 
 const progressionPrescriptionSchema = z.object({
@@ -217,6 +230,8 @@ export const progressionDecisionSchema = z.object({
   reasonCodes: z.array(z.string()),
   explanation: z.string().min(1),
   painOverride: z.boolean(),
+  trainingLevel: trainingLevelSchema.optional(),
+  baseLoadKg: z.number().nullable().optional(),
   createdAt: z.string(),
   engineVersion: z.string()
 });
@@ -295,7 +310,7 @@ export const levelHistoryEntrySchema = z.object({
   reviewId: z.string().nullable(),
   recentAverageRpe: z.number().min(1).max(10).nullable(),
   reason: z.string(),
-  progressionType: z.enum(["scheduled", "early"])
+  progressionType: z.enum(["scheduled", "early", "manual"])
 });
 export type LevelHistoryEntry = z.infer<typeof levelHistoryEntrySchema>;
 
@@ -323,6 +338,19 @@ export type CoachResponse = z.infer<typeof coachResponseSchema>;
 
 export function getGoalPriorities(profile: UserProfile): TrainingGoal[] {
   return profile.goalPriorities?.length === DEFAULT_GOAL_PRIORITIES.length ? profile.goalPriorities : [...DEFAULT_GOAL_PRIORITIES];
+}
+
+/** When the training level can next be changed, or null if it can be changed now. */
+export function getTrainingLevelUnlockDate(profile: UserProfile, now = new Date()): Date | null {
+  if (!profile.trainingLevelUpdatedAt) return null;
+  const unlocksAt = new Date(new Date(profile.trainingLevelUpdatedAt).getTime() + TRAINING_LEVEL_LOCK_DAYS * 24 * 60 * 60 * 1000);
+  return unlocksAt > now ? unlocksAt : null;
+}
+
+export function changeTrainingLevel(profile: UserProfile, trainingLevel: TrainingLevel, now = new Date()): UserProfile {
+  if (trainingLevel === profile.trainingLevel) return profile;
+  if (getTrainingLevelUnlockDate(profile, now)) throw new Error("Training level can only be changed once every 7 days.");
+  return { ...profile, trainingLevel, phase: 1, trainingLevelUpdatedAt: now.toISOString() };
 }
 
 export function getProfileEquipment(profile: UserProfile): UserEquipment[] {

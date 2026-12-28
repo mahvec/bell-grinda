@@ -8,7 +8,7 @@ import { Warning } from "@phosphor-icons/react/Warning";
 import { X } from "@phosphor-icons/react/X";
 import { Link, Navigate, useNavigate } from "react-router-dom";
 import { getAvailableKettlebellLoads, getProfileEquipment, getSessionCompletedSets, getSessionCompletionPercentage, getSessionDurationSeconds, getSessionSkippedSets, type BodyLocation, type PainEvent, type PainSeverity, type WorkoutSession } from "@bellgrinda/domain";
-import { createPerformanceSnapshot, decidePainAction, detectSessionPersonalRecords, evaluateLevelTrial, evaluateProgression, type PainDecision } from "@bellgrinda/training-engine";
+import { createPerformanceSnapshot, decidePainAction, detectSessionPersonalRecords, evaluateLevelTrial, evaluateProgression, getOwnedLoadsForExercise, type PainDecision } from "@bellgrinda/training-engine";
 import { ExerciseDemo } from "../components/ExerciseDemo";
 import { getExerciseMedia } from "../media/exerciseMedia";
 import { getEquipmentAlternatives, getMovementCues } from "../media/exerciseGuide";
@@ -70,9 +70,9 @@ function SessionReview({ session }: { session: WorkoutSession }) {
       notes: notes.trim()
     };
     await sessionRepository.save(next);
-    const [recentSessions, painEvents, records, snapshots] = await Promise.all([sessionRepository.listHistory(), painEventRepository.listAll(), personalRecordRepository.list(), performanceSnapshotRepository.list()]);
+    const [recentSessions, painEvents, records, snapshots, decisionHistory] = await Promise.all([sessionRepository.listHistory(), painEventRepository.listAll(), personalRecordRepository.list(), performanceSnapshotRepository.list(), progressionDecisionRepository.listAll()]);
     const availableLoadsKg = profile ? getAvailableKettlebellLoads(profile) : [];
-    const decisions = evaluateProgression({ currentSession: next, recentSessions, painEvents, availableLoadsKg });
+    const decisions = evaluateProgression({ currentSession: next, recentSessions, painEvents, availableLoadsKg, decisionHistory, ...(profile ? { loadsForExercise: (exerciseId: string) => getOwnedLoadsForExercise(profile, exerciseId) } : {}) });
     const newRecords = detectSessionPersonalRecords(next, records);
     const snapshot = createPerformanceSnapshot({ sessions: recentSessions, previousSnapshots: snapshots, sourceSessionId: next.id });
     const trialReview = next.workout.levelTrial ? await levelReviewRepository.get(next.workout.levelTrial.reviewId) : undefined;
@@ -163,6 +163,7 @@ export function SessionPage() {
       actualReps: skipped ? null : actualReps,
       plannedLoadKg: exercise.loadKg,
       actualLoadKg: skipped ? null : actualLoadKg,
+      ...(selectedAlternative ? { alternativeEquipment: selectedAlternative.equipmentType } : {}),
       recordedAt
     }];
     const isLastExercise = base.currentExerciseIndex === base.workout.exercises.length - 1;
@@ -228,12 +229,14 @@ export function SessionPage() {
             target: "8 controlled reps",
             loadKg: substituteName === "Glute bridge" ? null : exercise.loadKg,
             note: "Move slowly. Stop if discomfort remains.",
-            substitution: undefined
+            substitution: undefined,
+            plan: undefined
           } : exercise)
         },
         substitutions: [...next.substitutions, {
           exerciseId: current.id,
           substituteName,
+          originalExercise: current,
           reason: "pain",
           round: session.currentRound,
           occurredAt
