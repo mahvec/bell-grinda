@@ -1,5 +1,8 @@
 import { getAvailableKettlebellLoads, getGoalPriorities, type ExercisePrescription, type GeneratedWorkout, type ReadinessResult, type TrainingLevel, type UserProfile } from "@bellgrinda/domain";
 import { getEligibleMappedExercises } from "./exercise-mapping";
+import { scaleTarget, sessionFloor } from "./targets";
+
+const lowerBodyExercises = ["goblet-squat", "front-rack-squat", "reverse-lunge", "loaded-reverse-lunge", "front-rack-lunge", "kb-swing"];
 
 type Day = { title: string; focus: string; exercises: ExercisePrescription[] };
 type Program = { label: string; version: string; rounds: number; estimatedMinutes: number; days: Record<number, Day> };
@@ -115,14 +118,19 @@ export function generateProgramWorkout(date: Date, readiness: ReadinessResult, p
     return item;
   }) : planned.exercises;
   const withApprovedLoads = mappedExercises.map((item) => {
-    if (item.loadKg === null) return item;
+    // Mapped exercises were already matched against the equipment they use, which may be dumbbells.
+    if (item.loadKg === null || item === selectedMapped?.exercise) return item;
     const explicitWorkingLoad = profile.exerciseWorkingLoadsKg?.[item.id];
     const approved = explicitWorkingLoad ?? item.loadKg;
     const selected = availableLoads.includes(approved) ? approved : [...availableLoads].reverse().find((candidate) => candidate <= approved);
     return selected ? { ...item, loadKg: selected } : { ...item, loadKg: null, note: `${item.note ? `${item.note} ` : ""}No owned kettlebell is approved at or below this movement's working load.` };
   });
-  const sorenessAdjusted = lowerBodySoreness ? withApprovedLoads.map((item) => ["goblet-squat", "front-rack-squat", "reverse-lunge", "loaded-reverse-lunge", "front-rack-lunge", "kb-swing"].includes(item.id) ? { ...item, target: target(1, item.target.replace(/\d+/, (value) => String(Math.max(3, Math.round(Number(value) * .7)))), item.target, item.target), note: `${item.note ? `${item.note} ` : ""}Reduced for reported lower-body soreness.` } : item) : withApprovedLoads;
-  const exercises = isRed ? recovery : useActivation ? activation : sorenessAdjusted;
+  const sessionExercises = withApprovedLoads.map((item) => {
+    if (!lowerBodySoreness || !lowerBodyExercises.includes(item.id)) return item;
+    const scale = .7;
+    return { ...item, target: scaleTarget(item.target, scale, sessionFloor), plan: { target: item.target, scale, baseLoadKg: item.loadKg, adjusted: false }, note: `${item.note ? `${item.note} ` : ""}Reduced for reported lower-body soreness.` };
+  });
+  const exercises = isRed ? recovery : useActivation ? activation : sessionExercises;
   const timeLimit = readiness.input?.availableMinutes ?? definition.estimatedMinutes;
   const baseRounds = isRed || footballCompetition ? 1 : footballHigh ? 2 : reduced ? Math.max(2, definition.rounds - 2) : definition.rounds;
   const rounds = Math.max(1, Math.min(baseRounds, timeLimit <= 20 ? 2 : timeLimit <= 30 ? 3 : baseRounds));

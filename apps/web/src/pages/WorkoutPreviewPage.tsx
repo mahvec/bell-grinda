@@ -36,6 +36,7 @@ export function WorkoutPreviewPage() {
       <div className="guidance"><ShieldCheck size={22} /><p>{workout.readiness.guidance}</p></div>
       <WorkoutExplanation workout={workout} profile={profile} />
       {workout.reasonCodes.includes("DELOAD_ACTIVE") ? <div className="progression-banner"><strong>Deload active</strong><p>Recent effort and recovery trends reduced today&apos;s rounds and targets. Complete the easier session rather than adding work.</p></div> : null}
+      {workout.reasonCodes.includes("MOVEMENT_PAUSED") ? <div className="progression-banner"><strong>A movement is paused</strong><p>It was left out because you reported discomfort. When it feels better, <Link to="/profile">bring it back from your profile</Link>.</p></div> : null}
       <div className="section-heading"><h2>Your movements</h2><span className="optional">Repeat for {workout.rounds} {workout.rounds === 1 ? "round" : "rounds"}</span></div>
       <ol className="exercise-list">
         {workout.exercises.map((item, index) => {

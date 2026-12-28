@@ -20,6 +20,20 @@ describe("progress analytics", () => {
     expect(detectSessionPersonalRecords(later, records as PersonalRecord[])).toEqual([]);
   });
 
+  it("keeps records for alternative equipment separate from the prescribed movement", () => {
+    const barbell = finalized("19", 8);
+    barbell.setLogs[0] = { ...barbell.setLogs[0]!, exerciseName: "Barbell front squat", actualLoadKg: 60, alternativeEquipment: "barbell" };
+    const records = detectSessionPersonalRecords(barbell, []);
+    expect(records.every((record) => record.exerciseId === "goblet-squat:barbell")).toBe(true);
+    expect(detectSessionPersonalRecords(finalized("20", 10), records)).toEqual(expect.arrayContaining([expect.objectContaining({ exerciseId: "goblet-squat", recordType: "heaviest_load", value: 12, previousRecordId: null })]));
+  });
+
+  it("records the best set, not the last one", () => {
+    const session = finalized("19", 12);
+    session.setLogs.push({ ...session.setLogs[0]!, round: 2, actualReps: 9 });
+    expect(detectSessionPersonalRecords(session, []).find((record) => record.recordType === "reps_at_load")?.value).toBe(12);
+  });
+
   it("uses rolling sessions and requires enough data for an established score", () => {
     const first = finalized("19");
     const preliminary = createPerformanceSnapshot({ sessions: [first], previousSnapshots: [], sourceSessionId: first.id });

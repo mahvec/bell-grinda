@@ -3,6 +3,7 @@ import {
   personalRecordSchema,
   performanceSnapshotSchema,
   type Assessment,
+  type ExerciseSetLog,
   type PersonalRecord,
   type PerformanceSnapshot,
   type WorkoutSession
@@ -11,13 +12,16 @@ import {
 const average = (values: number[]) => values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : 0;
 const clamp = (value: number) => Math.round(Math.max(0, Math.min(100, value)));
 const trend = (current: number, previous?: number) => previous === undefined ? "insufficient_data" as const : current - previous >= 5 ? "improving" as const : current - previous <= -5 ? "declining" as const : "stable" as const;
-const baseId = (id: string) => id.replace(/-substitute$/, "");
+// Records are only comparable within one movement and implement.
+const recordExerciseId = (log: ExerciseSetLog) => log.alternativeEquipment ? `${log.exerciseId}:${log.alternativeEquipment}` : log.exerciseId;
 
 export function detectSessionPersonalRecords(session: WorkoutSession, existing: PersonalRecord[]): PersonalRecord[] {
   if (!["completed", "partial"].includes(session.status)) return [];
   const records: PersonalRecord[] = [];
-  for (const log of session.setLogs.filter((item) => item.status === "completed" && item.actualReps !== null)) {
-    const exerciseId = baseId(log.exerciseId);
+  // Ascending reps, so the best set wins when several beat the previous record.
+  const logs = session.setLogs.filter((item) => item.status === "completed" && item.actualReps !== null).sort((a, b) => a.actualReps! - b.actualReps!);
+  for (const log of logs) {
+    const exerciseId = recordExerciseId(log);
     const sameExercise = existing.filter((record) => record.exerciseId === exerciseId);
     const name = log.exerciseName;
     if (log.actualLoadKg !== null) {

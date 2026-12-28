@@ -20,6 +20,8 @@ The usable Novice loop is implemented end to end:
 14. Use expanded structured readiness inputs—including body regions and available time—to adjust volume, exercise targets, football load, and session duration deterministically.
 15. Explain workouts, progress, assessments, and level reviews through BellGrinda Coach. Cloud AI receives a minimal structured context and can never mutate safety, workout, grade, or progression state; reason-code explanations remain available offline.
 16. Request an early Novice or Advanced Novice level review after sufficient completed work, complete a controlled next-level trial, and confirm promotion only after the deterministic review passes. Every confirmed early level change is stored locally.
+17. Choose any training level, Novice through Grandmaster, in Profile. A change starts the new level at Phase 1, is recorded in level history, and fixes the choice for seven days. Moving up more than one level asks for confirmation first. Rep targets are saved per level and restored on return, at 80% after a gap of more than four weeks. Weights earned at one level carry to the same movement at another; pain restrictions always apply at every level. Passing a progress test can still promote during that window and restarts it.
+18. Bring a pain-restricted movement back from Profile. It returns with 40% fewer reps and the next lighter owned load, and is restricted again if meaningful pain returns.
 
 ## Architecture now in place
 

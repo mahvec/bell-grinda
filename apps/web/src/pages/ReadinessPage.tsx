@@ -2,7 +2,7 @@ import { useState, type FormEvent } from "react";
 import { ArrowLeft } from "@phosphor-icons/react/ArrowLeft";
 import { ArrowRight } from "@phosphor-icons/react/ArrowRight";
 import type { BodyLocation, ReadinessInput } from "@bellgrinda/domain";
-import { applyProgressionDecisions, classifyReadiness, generateProgramWorkout } from "@bellgrinda/training-engine";
+import { applyProgressionDecisions, classifyReadiness, generateProgramWorkout, getOwnedLoadsForExercise } from "@bellgrinda/training-engine";
 import { Link, useNavigate } from "react-router-dom";
 import { AppShell } from "../components/AppShell";
 import { useAppDispatch, useAppSelector } from "../state/hooks";
@@ -29,12 +29,12 @@ export function ReadinessPage() {
   const navigate = useNavigate();
   const submit = async (event: FormEvent) => {
     event.preventDefault();
-    const decisions = await progressionDecisionRepository.listLatestApplicable();
+    const decisions = await progressionDecisionRepository.listAll();
     const result = classifyReadiness(values);
     const today = new Date().toISOString().slice(0, 10);
     await readinessRepository.save({ id: `${today}:${profile.id}`, date: today, input: values, result, createdAt: new Date().toISOString() });
     const workout = generateProgramWorkout(new Date(), result, profile);
-    dispatch(setPreparedWorkout(applyProgressionDecisions(workout, decisions)));
+    dispatch(setPreparedWorkout(applyProgressionDecisions(workout, decisions, (exerciseId) => getOwnedLoadsForExercise(profile, exerciseId))));
     navigate("/workout");
   };
 

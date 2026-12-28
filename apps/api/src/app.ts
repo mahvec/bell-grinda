@@ -33,7 +33,7 @@ function databaseRequired(response: Response, db: Database | undefined) {
 
 function deterministicCoachAnswer(question: string, context: CoachContext) {
   if (context.todayWorkout) {
-    const reasons = context.todayWorkout.reasonCodes.filter((reason) => ["VOLUME_REDUCED", "LOWER_BODY_VOLUME_REDUCED", "TIME_CAPPED", "FOOTBALL_ACTIVATION", "DELOAD_ACTIVE"].includes(reason)).map((reason) => reason.replaceAll("_", " ").toLowerCase());
+    const reasons = context.todayWorkout.reasonCodes.filter((reason) => ["VOLUME_REDUCED", "LOWER_BODY_VOLUME_REDUCED", "TIME_CAPPED", "FOOTBALL_ACTIVATION", "DELOAD_ACTIVE", "MOVEMENT_PAUSED", "EARNED_LOAD_CARRIED", "RETURN_EASED"].includes(reason)).map((reason) => reason.replaceAll("_", " ").toLowerCase());
     return `Today's ${context.todayWorkout.title} has ${context.todayWorkout.rounds} rounds and focuses on ${context.todayWorkout.focus.toLowerCase()}.${reasons.length ? ` Adjustments: ${reasons.join(", ")}.` : ""} The deterministic engines selected the prescription; the Coach cannot change it.`;
   }
   return context.recentSessions.length ? `BellGrinda found ${context.recentSessions.length} recent sessions relevant to “${question}”. The current level is ${context.currentTrainingLevel.replaceAll("_", " ")} phase ${context.currentPhase}.` : "BellGrinda does not have enough recorded history to answer that confidently yet.";

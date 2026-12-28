@@ -376,6 +376,9 @@ legend { font-weight: 700; font-size: .88rem; margin-bottom: 14px; }
 .profile-form .button { justify-self: start; }
 .profile-section { padding: 28px 0; border-bottom: 1px solid var(--line); scroll-margin-top: 92px; }
 .profile-section > p { max-width: 60ch; font-size: .88rem; }
+.profile-section fieldset:disabled .segmented { opacity: .55; }
+.profile-section .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.paused-movement { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 0; }
 .profile-nav { position: sticky; z-index: 9; top: calc(76px + env(safe-area-inset-top)); display: flex; gap: 7px; overflow-x: auto; margin: 0 0 22px; padding: 10px 0; background: linear-gradient(var(--paper) 75%, transparent); scrollbar-width: none; }
 .profile-nav a { flex: 0 0 auto; min-height: 40px; display: inline-flex; align-items: center; padding: 8px 12px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--brand); font-size: .72rem; font-weight: 800; }
 .goal-priority-list { display: grid; gap: 8px; max-width: 620px; margin: 16px 0 0; padding: 0; list-style: none; counter-reset: goal; }.goal-priority-list li { display: grid; grid-template-columns: 34px minmax(0, 1fr); align-items: center; gap: 10px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; font-size: .82rem; font-weight: 700; counter-increment: goal; }.goal-priority-list li::before { content: counter(goal); display: grid; place-items: center; width: 28px; height: 28px; border-radius: 9px; background: var(--sand); color: var(--brand); font-size: .72rem; }

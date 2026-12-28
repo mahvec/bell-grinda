@@ -1,5 +1,5 @@
 import Dexie, { type EntityTable } from "dexie";
-import { DEFAULT_GOAL_PRIORITIES, type Assessment, type DailyReadinessRecord, type LevelHistoryEntry, type LevelProgressionReview, type PainEvent, type PerformanceSnapshot, type PersonalRecord, type ProgressionDecision, type UserProfile, type WorkoutSession } from "@bellgrinda/domain";
+import { DEFAULT_GOAL_PRIORITIES, trainingLevelSchema, type Assessment, type DailyReadinessRecord, type LevelHistoryEntry, type LevelProgressionReview, type PainEvent, type PerformanceSnapshot, type PersonalRecord, type ProgressionDecision, type UserProfile, type WorkoutSession } from "@bellgrinda/domain";
 
 export class BellGrindaDatabase extends Dexie {
   profiles!: EntityTable<UserProfile, "id">;
@@ -85,6 +85,15 @@ export class BellGrindaDatabase extends Dexie {
         profile.goalPriorities ??= [...DEFAULT_GOAL_PRIORITIES];
       });
     });
+    // Levels are now user-selectable, so older decisions need the level they were earned at.
+    this.version(8).upgrade(async (transaction) => {
+      const sessions = new Map((await transaction.table<WorkoutSession>("sessions").toArray()).map((session) => [session.id, session]));
+      await transaction.table<ProgressionDecision>("progressionDecisions").toCollection().modify((decision) => {
+        const codes = sessions.get(decision.sessionId)?.workout.reasonCodes ?? [];
+        const level = trainingLevelSchema.options.find((option) => codes.includes(`LEVEL_${option.toUpperCase()}`));
+        if (level) decision.trainingLevel ??= level;
+      });
+    });
   }
 }
 
@@ -122,7 +131,7 @@ export const progressionDecisionRepository = {
     const decisions = await db.progressionDecisions.orderBy("createdAt").reverse().toArray();
     const latest = new Map<string, ProgressionDecision>();
     for (const decision of decisions) {
-      const key = decision.scope === "session" ? "session" : `exercise:${decision.exerciseId}`;
+      const key = decision.scope === "session" ? "session" : `exercise:${decision.exerciseId?.replace(/-substitute$/, "")}`;
       if (!latest.has(key)) latest.set(key, decision);
     }
     return [...latest.values()];
@@ -159,6 +168,9 @@ export const levelReviewRepository = {
 };
 
 export const levelHistoryRepository = {
-  save: (entry: LevelHistoryEntry) => db.levelHistory.put(entry),
+  recordChange: (profile: UserProfile, entry: LevelHistoryEntry) => db.transaction("rw", db.profiles, db.levelHistory, async () => {
+    await db.profiles.put(profile);
+    await db.levelHistory.put(entry);
+  }),
   list: () => db.levelHistory.orderBy("changedAt").reverse().toArray()
 };

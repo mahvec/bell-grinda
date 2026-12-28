@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
   DEFAULT_GOAL_PRIORITIES,
+  changeTrainingLevel,
   createSession,
+  getTrainingLevelUnlockDate,
   getGoalPriorities,
   getSessionCompletedSets,
   getSessionCompletionPercentage,
@@ -118,5 +120,25 @@ describe("domain contracts", () => {
     expect(getSessionCompletedSets(session)).toBe(1);
     expect(getSessionSkippedSets(session)).toBe(1);
     expect(getSessionCompletionPercentage(session)).toBe(50);
+  });
+});
+
+describe("training level selection", () => {
+  const base: UserProfile = { id: "d", name: "Ada", trainingLevel: "novice", phase: 3, equipment: ["kettlebell_12"], createdAt: "2026-10-01T00:00:00.000Z" };
+  const start = new Date("2026-12-01T10:00:00.000Z");
+
+  it("allows the first change immediately, to any level, starting at phase 1", () => {
+    expect(getTrainingLevelUnlockDate(base, start)).toBeNull();
+    expect(userProfileSchema.parse(changeTrainingLevel(base, "advanced", start))).toMatchObject({ trainingLevel: "advanced", phase: 1, trainingLevelUpdatedAt: start.toISOString() });
+  });
+
+  it("locks for exactly seven days after a change", () => {
+    const changed = changeTrainingLevel(base, "intermediate", start);
+    expect(() => changeTrainingLevel(changed, "novice", new Date("2026-12-08T09:59:59.999Z"))).toThrow(/7 days/);
+    expect(changeTrainingLevel(changed, "novice", new Date("2026-12-08T10:00:00.000Z")).trainingLevel).toBe("novice");
+  });
+
+  it("does not reset the phase or lock when the same level is saved", () => {
+    expect(changeTrainingLevel(base, "novice", start)).toBe(base);
   });
 });
